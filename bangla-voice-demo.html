@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>বাংলা ভয়েস — ডেমো</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0f172a, #1e1b4b); font-family: "Noto Sans Bengali", "Nirmala UI", sans-serif; color: #e2e8f0; padding: 16px; box-sizing: border-box; }
+  .card { width: min(640px, 100%); background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px; padding: 32px; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+  .badge { display: inline-block; font-size: .75rem; padding: 4px 10px; border-radius: 999px;
+    background: rgba(99,102,241,.2); color: #a5b4fc; margin-bottom: 12px; }
+  h1 { margin: 0 0 8px; font-size: 1.6rem; }
+  p.sub { margin: 0 0 24px; color: #94a3b8; }
+  textarea { width: 100%; min-height: 160px; box-sizing: border-box; padding: 16px; border-radius: 12px;
+    border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 1.05rem; resize: vertical; font-family: inherit; }
+  .opts { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  select { padding: 10px; border-radius: 10px; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 12px; flex-wrap: wrap; }
+  .count { color: #64748b; font-size: .9rem; }
+  button { background: linear-gradient(90deg, #6366f1, #8b5cf6); color: #fff; border: 0; padding: 12px 28px;
+    border-radius: 12px; font-size: 1rem; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .status { margin-top: 16px; color: #facc15; min-height: 1.2em; font-size: .95rem; }
+  .note { margin-top: 20px; font-size: .8rem; color: #64748b; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="card">
+  <span class="badge">ডেমো · ব্রাউজারের ভয়েসে চলছে</span>
+  <h1>বাংলা টেক্সট → ভয়েস</h1>
+  <p class="sub">টেক্সট লিখুন, ভয়েস নির্বাচন করুন, তারপর শুনুন।</p>
+
+  <textarea id="text">আসসালামু আলাইকুম। এটি একটি বাংলা ভয়েস ডেমো। আপনার লেখা এখানে স্বাভাবিক গলায় পড়ে শোনানো হবে।</textarea>
+
+  <div class="opts">
+    <label>ভয়েস:
+      <select id="voice"></select>
+    </label>
+    <label>গতি:
+      <select id="rate">
+        <option value="0.85">ধীর</option>
+        <option value="1" selected>স্বাভাবিক</option>
+        <option value="1.15">দ্রুত</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="row">
+    <span class="count" id="count">0 / 30000</span>
+    <div>
+      <button id="play">শুনুন</button>
+      <button id="stop" style="background:#334155">থামান</button>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+  <p class="note">এই ডেমো আপনার ডিভাইসের বাংলা ভয়েস ব্যবহার করে, কোনো সার্ভার বা API লাগে না। বাংলাদেশি নিউরাল ভয়েস (Azure) ও সার্ভার সংস্করণ আলাদা ZIP-এ আছে। ডিভাইসে বাংলা ভয়েস না থাকলে ফল ভিন্ন হতে পারে।</p>
+</div>
+
+<script>
+const MAX = 30000;
+const text = document.getElementById("text");
+const count = document.getElementById("count");
+const voiceSel = document.getElementById("voice");
+const rateSel = document.getElementById("rate");
+const statusEl = document.getElementById("status");
+const playBtn = document.getElementById("play");
+const stopBtn = document.getElementById("stop");
+
+function updateCount() { count.textContent = `${text.value.length} / ${MAX}`; }
+text.addEventListener("input", updateCount);
+updateCount();
+
+function loadVoices() {
+  const all = speechSynthesis.getVoices();
+  const bn = all.filter(v => v.lang && v.lang.toLowerCase().startsWith("bn"));
+  const list = bn.length ? bn : all.filter(v => v.lang && v.lang.toLowerCase().startsWith("en"));
+  voiceSel.innerHTML = "";
+  list.forEach((v, i) => {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = `${v.name} (${v.lang})`;
+    voiceSel.appendChild(opt);
+  });
+  if (!bn.length) statusEl.textContent = "এই ডিভাইসে বাংলা ভয়েস পাওয়া যায়নি, ইংরেজি ভয়েস দিয়ে চলছে।";
+  voiceSel._list = list;
+}
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = loadVoices;
+  loadVoices();
+} else {
+  statusEl.textContent = "এই ব্রাউজারে ভয়েস সাপোর্ট নেই।";
+  playBtn.disabled = true;
+}
+
+playBtn.addEventListener("click", () => {
+  const value = text.value.trim();
+  if (!value) { statusEl.textContent = "আগে কিছু লিখুন"; return; }
+  if (value.length > MAX) { statusEl.textContent = `সর্বোচ্চ ${MAX} অক্ষর`; return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(value);
+  const list = voiceSel._list || [];
+  if (list[voiceSel.value]) u.voice = list[voiceSel.value];
+  u.lang = "bn-BD";
+  u.rate = parseFloat(rateSel.value);
+  u.onstart = () => statusEl.textContent = "শোনানো হচ্ছে...";
+  u.onend = () => statusEl.textContent = "শেষ ✓";
+  u.onerror = () => statusEl.textContent = "ভয়েস চালাতে সমস্যা হয়েছে।";
+  speechSynthesis.speak(u);
+});
+stopBtn.addEventListener("click", () => { speechSynthesis.cancel(); statusEl.textContent = ""; });
+</script>
+</body>
+</html>
